@@ -10,13 +10,66 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// DEFINIÇÃO DA NOSSA TABELA DE USUÁRIO
+enum UserRole {
+  PASSENGER
+  DRIVER
+}
+
 model User {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
+  phone     String    @unique
+
   email     String?   @unique
-  password  String
-  phone     String   @unique
-  status    String   @default("PENDING_VERIFICATION")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  password  String?
+
+  status    String    @default("PENDING_VERIFICATION")
+  role      UserRole  @default(PASSENGER)
+
+  trips     Trip[] // Relação: Um motorista pode ter várias viagens
+
+  givenRatings    Rating[] @relation("GivenRatings")    // Avaliações feitas por este usuário
+  receivedRatings Rating[] @relation("ReceivedRatings") // Avaliações recebidas por este usuário
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+// Modelo para Viagens (Trips)
+model Trip {
+  id              String   @id @default(uuid())
+  origin          String
+  destination     String
+  departureTime   DateTime
+  availableSeats  Int
+  allowsPackages  Boolean  @default(false)
+
+  // Relação com o motorista (User)
+  driverId        String
+  driver          User     @relation(fields: [driverId], references: [id])
+
+  ratings   Rating[] // Uma viagem pode ter várias avaliações
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Modelo para Avaliações (Ratings)
+model Rating {
+  id          String    @id @default(uuid())
+  score       Int       @default(0) // Pontuação da avaliação (ex: 1 a 5)
+  comment     String?
+
+  tripId      String
+  trip        Trip      @relation(fields: [tripId], references: [id])
+
+  reviewerId  String // Quem fez a avaliação (passageiro)
+  reviewer    User      @relation("GivenRatings", fields: [reviewerId], references: [id])
+
+  ratedUserId String // Quem recebeu a avaliação (motorista)
+  ratedUser   User      @relation("ReceivedRatings", fields: [ratedUserId], references: [id])
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([reviewerId, tripId], name: "UniqueRatingPerTrip") // Um usuário só pode avaliar uma viagem uma vez
 }
